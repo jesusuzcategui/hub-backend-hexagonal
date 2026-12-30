@@ -77,6 +77,8 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  await app.drizzle.delete(bookings).where(eq(bookings.studentId, studentId));
+  await app.drizzle.delete(classCredits).where(eq(classCredits.userId, studentId));
   await deleteTestUser(app, TEST_ADMIN.email);
   await deleteTestUser(app, TEST_STUDENT.email);
   await app.drizzle.delete(products).where(eq(products.id, productId));

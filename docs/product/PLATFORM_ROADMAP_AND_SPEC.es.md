@@ -93,14 +93,14 @@ Cada uno de estos se ejecuta inline en la petición, después del commit a la DB
 | 13 | `plugins/reminders.ts` + `reminders.service.ts` | cron, no posterior al commit: reclamo atómico (`UPDATE ... SET flag = now WHERE id = $1 AND flag IS NULL RETURNING id`) y luego SMTP inline; ante un fallo se limpia el reclamo para que el siguiente tick reintente, acotado por la ventana del recordatorio |
 
 Observaciones relevantes para el diseño:
-- El cliente CalDAV no tiene timeout de petición (`plugins/caldav.ts` usa `fetch` directo). Un Nextcloud lento bloquea la petición todo el tiempo que permita la pila TCP.
+- El cliente CalDAV no tiene timeout de petición (`plugins/caldav.ts` usa `fetch` directo). Un servidor CalDAV lento bloquea la petición todo el tiempo que permita la pila TCP.
 - `createEvent` envía `If-None-Match: *` (`plugins/caldav.ts:30-37`) y lanza error ante cualquier respuesta no 2xx, por lo que un PUT cuya respuesta se perdió y que se reintenta recibe 412 y falla para siempre. Cualquier diseño con reintentos debe tratar esto explícitamente.
 - La cancelación decide si eliminar el evento del calendario a partir de `bookings.gcal_event_id`, que solo se establece DESPUÉS de que el PUT retorna. Una cancelación que compite con una creación lenta omite entonces el DELETE y deja un evento huérfano. Hoy esa ventana es la duración completa de la petición; con una cola pasa a ser de segundos a minutos, por lo que el orden debe diseñarse (sección 5.6).
 - El UID del evento es determinista: el id de la reserva (URL `<CALDAV_URL>/<bookingId>.ics`, `UID:<bookingId>@vanjex.dev`). El lector de calendar-sync omite los eventos con ese sufijo de UID para que una clase nunca se bloquee a sí misma (`calendar-sync/ics.ts:10`). Este acoplamiento debe sobrevivir al puerto CalendarProvider.
 - Reportado por el propietario: una sola reserva tardó 6,7 s de extremo a extremo. No medido por mí. Con 50 ocurrencias el bucle secuencial de PUT del #4 escala linealmente, lo que explica los timeouts del navegador/túnel (la UI muestra un error aunque la reserva se confirmó).
 - `schedule.routes.ts` ya devuelve 201 para `/schedule/book` y `/schedule/series`, pero solo después de que terminan los efectos secundarios.
 
-### 2.5 CalDAV / Nextcloud
+### 2.5 CalDAV / Radicale
 
 - Lado de escritura: `plugins/caldav.ts`, decorado como `fastify.caldav` con `createEvent(uid, ical)` / `deleteEvent(uid)`, configurado desde las variables de entorno globales `CALDAV_URL`, `CALDAV_USERNAME`, `CALDAV_PASSWORD` (obligatorias en `config/env.ts`). Se invoca directamente desde `schedule.service.ts`, `series.service.ts`, `admin.service.ts`, `portfolio.service.ts` (4 módulos, 8 puntos de llamada).
 - Lado de lectura: `modules/calendar-sync/*` ejecuta un CalDAV REPORT cada 5 minutos, parsea ICS y refleja el tiempo ocupado en filas de `blocked_slots` con `source = 'caldav'` para `MENTORING_TEACHER_ID`. Lee su configuración de forma perezosa desde `process.env` (no desde el `config/env.ts` congelado) para que los tests puedan apuntar a un servidor falso (comentario de cabecera de `calendar-sync/config.ts`). El estado de las ejecuciones de sync está en memoria por proceso (`calendar-sync.service.ts lastRun`).
@@ -170,7 +170,7 @@ Principio: hexagonal. Los módulos de dominio (scheduling, credits, learning, pr
  |      +--> Analytics (Umami)                                                  |
  +-----------------------------------------------------------------------------+
         |                  |                 |                 |
-   Postgres (state     headless WP       Nextcloud/CalDAV   Campus (Nuxt SPA)
+   Postgres (state     headless WP       Radicale/CalDAV   Campus (Nuxt SPA)
    + outbox)           (catalog, CMS)    per teacher        student / teacher / admin
 ```
 
@@ -462,7 +462,7 @@ every day 03:30 UTC (node-cron, like autoPurge): purge() -- 5.5.5
 
 Justificación de la cadencia: un sondeo de 1 s sobre un índice parcial que solo contiene filas ejecutables tiene una carga despreciable y acota la latencia entre el encolado y el inicio en aproximadamente 1 s. `LISTEN/NOTIFY` podría reducirla a casi cero, pero requiere una conexión dedicada y lógica de reconexión; se aplaza (sección 9).
 
-Justificación de la concurrencia: 4 handlers con `DB_POOL_MAX` 20 dejan margen para HTTP. La limitación específica por proveedor (p. ej. 1-2 PUT de CalDAV concurrentes por Nextcloud) corresponde al adaptador de P2, no a esta capa. El orden por grupo ya serializa el trabajo por reserva.
+Justificación de la concurrencia: 4 handlers con `DB_POOL_MAX` 20 dejan margen para HTTP. La limitación específica por proveedor (p. ej. 1-2 PUT de CalDAV concurrentes por servidor CalDAV) corresponde al adaptador de P2, no a esta capa. El orden por grupo ya serializa el trabajo por reserva.
 
 #### 5.5.1 Claim (reclamo)
 

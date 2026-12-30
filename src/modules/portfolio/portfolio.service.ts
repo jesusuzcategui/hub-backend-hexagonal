@@ -343,7 +343,7 @@ export async function createMentoringRequest(fastify: FastifyInstance, body: Boo
     timeStyle: "short",
   }).format(startsAt);
 
-  // CalDAV event in Nextcloud
+  // CalDAV event
   const ical = buildIcal({
     uid: requestId!,
     startsAt,

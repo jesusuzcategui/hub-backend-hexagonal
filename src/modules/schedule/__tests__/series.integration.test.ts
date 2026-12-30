@@ -216,6 +216,13 @@ describe.skipIf(!DB_URL)("booking series (throwaway DB)", () => {
       expect(mails).toHaveLength(1);
       expect(mails[0].subject).toBe("✅ Tus 8 clases están confirmadas");
       expect(mails[0].html.match(/<li/g)).toHaveLength(8);
+      expect(mails[0].attachments).toHaveLength(8);
+      for (const row of rows) {
+        const attachment = mails[0].attachments.find((a: { filename: string }) => a.filename === `${row.id}.ics`);
+        expect(attachment.contentType).toContain("method=REQUEST");
+        expect(attachment.content).toContain(`UID:${row.id}@vanjex.dev`);
+        expect(attachment.content).toContain("METHOD:REQUEST");
+      }
       expect((await seriesBookings(out.seriesId)).every((r) => r.gcalEventId === r.id)).toBe(true);
     });
 
@@ -426,6 +433,13 @@ describe.skipIf(!DB_URL)("booking series (throwaway DB)", () => {
       const mails = mailsTo(s.email);
       expect(mails).toHaveLength(1);
       expect(mails[0].subject).toBe("❌ Class series cancelled");
+      expect(mails[0].attachments).toHaveLength(7);
+      for (const row of after.filter((r) => r.status === "cancelled")) {
+        const attachment = mails[0].attachments.find((a: { filename: string }) => a.filename === `${row.id}.ics`);
+        expect(attachment.contentType).toContain("method=CANCEL");
+        expect(attachment.content).toContain(`UID:${row.id}@vanjex.dev`);
+        expect(attachment.content).toContain("METHOD:CANCEL");
+      }
 
       sendMail.mockClear();
       deleteEvent.mockClear();

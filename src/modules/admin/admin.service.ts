@@ -16,7 +16,7 @@ import {
 } from "../../db/schema";
 import { AppError } from "../../lib/errors";
 import "../../plugins/caldav.js";
-import { adminRescheduleBooking, createStudentBooking, getAvailableSlots, getStudentCredits } from "../schedule/schedule.service.js";
+import { buildIcal, adminRescheduleBooking, createStudentBooking, getAvailableSlots, getStudentCredits } from "../schedule/schedule.service.js";
 import { buildBookingCancelledEmail, buildWeeklySlotChangeEmail } from "../schedule/student-emails.js";
 import { resolveGrantExpiry } from "../schedule/credit-balance.js";
 import { reverifyOrder } from "../payments/review-verification.service.js";
@@ -245,7 +245,7 @@ export async function cancelBooking(
 
   const booking = await db.query.bookings.findFirst({
     where: eq(bookings.id, bookingId),
-    columns: { id: true, status: true, availabilityId: true, creditId: true, gcalEventId: true, studentId: true, startsAt: true },
+    columns: { id: true, status: true, availabilityId: true, creditId: true, gcalEventId: true, studentId: true, startsAt: true, endsAt: true },
   });
 
   if (!booking) throw new AppError(404, "BOOKING_NOT_FOUND", "Booking not found");
@@ -306,6 +306,7 @@ export async function cancelBooking(
         to: student.email,
         subject: cancelled.subject,
         html: cancelled.html,
+        attachments: [{ filename: "cancelacion.ics", contentType: "text/calendar; method=CANCEL; charset=UTF-8", content: buildIcal({ uid: booking.id, startsAt: booking.startsAt, endsAt: booking.endsAt, summary: "Clase", attendeeEmail: student.email, method: "CANCEL" }) }],
       });
     }
   } catch (err) {

@@ -46,7 +46,7 @@ export function buildIcal({
   description?: string;
   location?: string;
   attendeeEmail?: string;
-  method?: "REQUEST";
+  method?: "REQUEST" | "CANCEL";
 }): string {
   const now = icalDate(new Date());
   const lines = [
@@ -62,6 +62,7 @@ export function buildIcal({
     `DTEND:${icalDate(endsAt)}`,
     `SUMMARY:${icalEscape(summary)}`,
   ];
+  if (method === "CANCEL") lines.push("STATUS:CANCELLED", "SEQUENCE:1");
   if (description) lines.push(`DESCRIPTION:${icalEscape(description)}`);
   if (location) lines.push(`LOCATION:${icalEscape(location)}`);
   lines.push(`ORGANIZER;CN=${icalEscape(env.smtp.fromName)}:mailto:${env.smtp.from}`);

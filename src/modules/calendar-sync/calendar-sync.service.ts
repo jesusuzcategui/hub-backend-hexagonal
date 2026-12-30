@@ -270,7 +270,7 @@ export async function getSyncStatus(fastify: FastifyInstance) {
 }
 
 /**
- * Confirmed future bookings that overlap a mirrored Nextcloud block. Surfaced for the admin to resolve by
+ * Confirmed future bookings that overlap a mirrored CalDAV block. Surfaced for the admin to resolve by
  * hand: bookings are never cancelled automatically. Admin-only (it carries the student and the event title).
  */
 export async function listCalendarConflicts(fastify: FastifyInstance, now: Date = new Date()) {
