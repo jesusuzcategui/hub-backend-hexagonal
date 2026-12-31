@@ -103,3 +103,19 @@ npm run start    # Ejecuta dist/server.js
 | Módulo | Prefijo | Descripción |
 |---|---|---|
 | — | — | — |
+
+### Calendario Radicale
+
+Configure `CALDAV_URL` con la URL HTTPS de la colección, por ejemplo
+`https://schedule.vanjex.dev/USUARIO/UUID-CALENDARIO/`. El UUID se obtiene en
+la interfaz de Radicale; la URL debe apuntar al calendario, no a la raíz del
+servidor. `CALDAV_USERNAME` es el propietario y `CALDAV_PASSWORD` es su
+contraseña de htpasswd, no el hash. Nunca incluya credenciales en el repositorio.
+La cuenta debe tener permiso de lectura y escritura sobre esa colección.
+
+`CALDAV_SYNC_ENABLED` habilita la lectura de ocupados; `CALDAV_SYNC_EXPAND`
+solicita al servidor expandir recurrencias, `CALDAV_SYNC_HORIZON_WEEKS` define
+el horizonte y `CALDAV_ALL_DAY_BLOCKS` controla los eventos de día completo.
+En desarrollo `pnpm dev` desactiva la sincronización salvo que se indique
+explícitamente. El valor histórico `nextcloud` en el campo interno `reason`
+de los bloqueos CalDAV se conserva por compatibilidad con registros existentes.

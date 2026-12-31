@@ -342,6 +342,7 @@ export async function createSeriesIdempotent(
       to: student.email,
       subject: mail.subject,
       html: mail.html,
+      attachments: created.map((c) => ({ filename: `${c.bookingId}.ics`, contentType: "text/calendar; method=REQUEST; charset=UTF-8", content: buildIcal({ uid: c.bookingId, startsAt: c.startsAt, endsAt: c.endsAt, summary: `Clase — ${productNames.get(c.productId) ?? "English"} · ${student.displayName}`, description: c.meetLink, location: c.meetLink, attendeeEmail: student.email, method: "REQUEST" }) })),
     });
   } catch (err) {
     fastify.log.error({ err }, "Failed to send series confirmation email");
@@ -476,7 +477,7 @@ export async function cancelSeries(fastify: FastifyInstance, params: { seriesId:
                 sql`${bookings.status} IN ('confirmed', 'pending')`,
               ),
             )
-            .returning({ id: bookings.id, creditId: bookings.creditId, startsAt: bookings.startsAt, gcalEventId: bookings.gcalEventId });
+            .returning({ id: bookings.id, creditId: bookings.creditId, startsAt: bookings.startsAt, endsAt: bookings.endsAt, gcalEventId: bookings.gcalEventId });
 
     const refundByBlock = new Map<string, number>();
     for (const b of cancelled) refundByBlock.set(b.creditId, (refundByBlock.get(b.creditId) ?? 0) + 1);
@@ -528,6 +529,7 @@ export async function cancelSeries(fastify: FastifyInstance, params: { seriesId:
           to: student.email,
           subject: mail.subject,
           html: mail.html,
+          attachments: cancelled.map((b) => ({ filename: `${b.id}.ics`, contentType: "text/calendar; method=CANCEL; charset=UTF-8", content: buildIcal({ uid: b.id, startsAt: b.startsAt, endsAt: b.endsAt, summary: "Clase", attendeeEmail: student.email, method: "CANCEL" }) })),
         });
       }
     } catch (err) {

@@ -91,14 +91,14 @@ Every one of these runs inline in the request, after the DB commit, wrapped in t
 | 13 | `plugins/reminders.ts` + `reminders.service.ts` | cron, not after-commit: atomic claim (`UPDATE ... SET flag = now WHERE id = $1 AND flag IS NULL RETURNING id`) then inline SMTP; on failure the claim is cleared so the next tick retries, bounded by the reminder window |
 
 Observations that matter for the design:
-- The CalDAV client has no request timeout (`plugins/caldav.ts` uses bare `fetch`). A slow Nextcloud blocks the request for as long as the TCP stack allows.
+- The CalDAV client has no request timeout (`plugins/caldav.ts` uses bare `fetch`). A slow CalDAV server blocks the request for as long as the TCP stack allows.
 - `createEvent` sends `If-None-Match: *` (`plugins/caldav.ts:30-37`) and throws on any non-2xx, so a PUT whose response was lost and that is retried gets 412 and fails forever. Any retrying design must treat this explicitly.
 - Cancel decides whether to delete the calendar event from `bookings.gcal_event_id`, which is only set AFTER the PUT returns. A cancel that races a slow create therefore skips the DELETE and leaves an orphan event. Today that window is the whole request duration; with a queue it becomes seconds-to-minutes, so ordering must be designed (section 5.6).
 - The event UID is deterministic: the booking id (URL `<CALDAV_URL>/<bookingId>.ics`, `UID:<bookingId>@vanjex.dev`). The calendar-sync reader skips events with that UID suffix so a class never blocks itself (`calendar-sync/ics.ts:10`). This coupling must survive the CalendarProvider port.
 - Owner-reported: a single booking took 6.7 s end to end. Not measured by me. With 50 occurrences the sequential PUT loop in #4 scales linearly, which explains the browser/tunnel timeouts (the UI shows an error although the booking committed).
 - `schedule.routes.ts` already returns 201 for `/schedule/book` and `/schedule/series`, but only after side effects finish.
 
-### 2.5 CalDAV / Nextcloud
+### 2.5 CalDAV / Radicale
 
 - Write side: `plugins/caldav.ts`, decorated as `fastify.caldav` with `createEvent(uid, ical)` / `deleteEvent(uid)`, configured from the global env vars `CALDAV_URL`, `CALDAV_USERNAME`, `CALDAV_PASSWORD` (required in `config/env.ts`). Called directly from `schedule.service.ts`, `series.service.ts`, `admin.service.ts`, `portfolio.service.ts` (4 modules, 8 call sites).
 - Read side: `modules/calendar-sync/*` does a CalDAV REPORT every 5 minutes, parses ICS, mirrors busy time into `blocked_slots` rows with `source = 'caldav'` for `MENTORING_TEACHER_ID`. It reads its config lazily from `process.env` (not from the frozen `config/env.ts`) so tests can point it at a fake server (`calendar-sync/config.ts` header comment). Sync run status is in-memory per process (`calendar-sync.service.ts lastRun`).
@@ -168,7 +168,7 @@ Principle: hexagonal. The domain modules (scheduling, credits, learning, profile
  |      +--> Analytics (Umami)                                                  |
  +-----------------------------------------------------------------------------+
         |                  |                 |                 |
-   Postgres (state     headless WP       Nextcloud/CalDAV   Campus (Nuxt SPA)
+   Postgres (state     headless WP       Radicale/CalDAV   Campus (Nuxt SPA)
    + outbox)           (catalog, CMS)    per teacher        student / teacher / admin
 ```
 
@@ -460,7 +460,7 @@ every day 03:30 UTC (node-cron, like autoPurge): purge() -- 5.5.5
 
 Cadence rationale: a 1 s poll over a partial index that only contains runnable rows is negligible load and bounds enqueue-to-start latency at about 1 s. `LISTEN/NOTIFY` could cut that to near zero but needs a dedicated connection and reconnect logic; deferred (section 9).
 
-Concurrency rationale: 4 handlers with `DB_POOL_MAX` 20 leaves room for HTTP. Provider-specific throttling (e.g. 1-2 concurrent CalDAV PUTs per Nextcloud) belongs in the P2 adapter, not here. Group ordering already serializes work per booking.
+Concurrency rationale: 4 handlers with `DB_POOL_MAX` 20 leaves room for HTTP. Provider-specific throttling (e.g. 1-2 concurrent CalDAV PUTs per CalDAV server) belongs in the P2 adapter, not here. Group ordering already serializes work per booking.
 
 #### 5.5.1 Claim
 

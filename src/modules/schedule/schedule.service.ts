@@ -11,7 +11,7 @@ import { availabilities, blockedSlots, bookings, classCredits, weeklySlots } fro
 import { escapeHtml } from "../payments/payments.service.js";
 import { renderEmailHtml, BRAND_COLOR } from "../../lib/email-template.js";
 import { AppError } from "../../lib/errors.js";
-import { buildBookingConfirmedEmail } from "./student-emails.js";
+import { buildBookingCancelledEmail, buildBookingConfirmedEmail } from "./student-emails.js";
 import { coversClassDate, isUsableBlock, pickCreditBlockForDate, summarizeBalance, type BalanceSummary } from "./credit-balance.js";
 import { hourChunks, pad2 } from "./slot-time.js";
 import "../../plugins/caldav.js";
@@ -46,7 +46,7 @@ export function buildIcal({
   description?: string;
   location?: string;
   attendeeEmail?: string;
-  method?: "REQUEST";
+  method?: "REQUEST" | "CANCEL";
 }): string {
   const now = icalDate(new Date());
   const lines = [
@@ -62,6 +62,7 @@ export function buildIcal({
     `DTEND:${icalDate(endsAt)}`,
     `SUMMARY:${icalEscape(summary)}`,
   ];
+  if (method === "CANCEL") lines.push("STATUS:CANCELLED", "SEQUENCE:1");
   if (description) lines.push(`DESCRIPTION:${icalEscape(description)}`);
   if (location) lines.push(`LOCATION:${icalEscape(location)}`);
   lines.push(`ORGANIZER;CN=${icalEscape(env.smtp.fromName)}:mailto:${env.smtp.from}`);
@@ -728,6 +729,7 @@ interface RescheduleSource {
   gcalEventId: string | null;
   status: "pending" | "confirmed" | "cancelled" | "completed" | "no_show";
   startsAt: Date;
+  endsAt: Date;
 }
 
 // Moves a booking to a new slot reusing the SAME already-consumed credit —
@@ -778,6 +780,39 @@ async function rescheduleBookingInternal(fastify: FastifyInstance, booking: Resc
     } catch (err) {
       fastify.log.error({ err }, "Failed to delete CalDAV event for rescheduled booking");
     }
+  }
+
+  // The new booking already got its confirmation with a REQUEST .ics; this separate email carries the
+  // METHOD:CANCEL for the old booking's UID so the old class leaves the student's calendar in any client.
+  try {
+    const [student] = await fastify.drizzle
+      .select({ email: accounts.email, displayName: accounts.displayName, locale: accounts.locale })
+      .from(accounts)
+      .where(eq(accounts.id, booking.studentId))
+      .limit(1);
+    if (student) {
+      const mail = buildBookingCancelledEmail({
+        locale: student.locale,
+        studentName: student.displayName,
+        startsAt: booking.startsAt,
+        reason: student.locale === "en"
+          ? "This class was moved to a new time. Check the new confirmation email."
+          : "Esta clase se reprogramó a otro horario. Revisa el correo de confirmación nuevo.",
+      });
+      await fastify.mailer.sendMail({
+        from: `"${env.smtp.fromName}" <${env.smtp.from}>`,
+        to: student.email,
+        subject: mail.subject,
+        html: mail.html,
+        attachments: [{
+          filename: "cancelacion.ics",
+          contentType: "text/calendar; method=CANCEL; charset=UTF-8",
+          content: buildIcal({ uid: booking.id, startsAt: booking.startsAt, endsAt: booking.endsAt, summary: "Clase", attendeeEmail: student.email, method: "CANCEL" }),
+        }],
+      });
+    }
+  } catch (err) {
+    fastify.log.error({ err }, "Failed to send reschedule cancellation email");
   }
 
   return result;
