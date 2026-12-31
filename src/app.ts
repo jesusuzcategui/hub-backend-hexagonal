@@ -26,6 +26,7 @@ import paymentVerificationPlugin from "./plugins/paymentVerification";
 import calendarSyncPlugin from "./plugins/calendarSync";
 import { AppError, appErrorBody } from "./lib/errors";
 import { env } from "./config/env";
+import { callsRoutes } from "./modules/calls/calls.routes";
 
 // Routes whose handlers need the exact bytes that were signed by the provider
 // (ePayco's HMAC-style signature, PayPal's transmission signature) — no other route in
@@ -40,6 +41,7 @@ declare module "fastify" {
 }
 
 const ALLOWED_ORIGINS = [
+  env.calls.baseUrl,
   "http://localhost:4321",
   "http://localhost:8080",
   "http://localhost:3402", // jesusuzcategui-campus (Nuxt) dev server
@@ -123,6 +125,7 @@ export const buildApp = (): FastifyInstance => {
   app.register(scheduleRoutes);
   app.register(contactRoutes);
   app.register(portfolioRoutes);
+  app.register(callsRoutes);
   app.register(paymentsRoutes);
   app.register(classNotesRoutes);
 

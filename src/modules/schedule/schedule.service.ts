@@ -4,6 +4,7 @@ import type { FastifyInstance } from "fastify";
 import type { PgDatabase } from "drizzle-orm/pg-core";
 import type { NodePgQueryResultHKT } from "drizzle-orm/node-postgres";
 import { env } from "../../config/env.js";
+import { callLink } from "../calls/calls.js";
 import { accounts } from "../../db/schema/users.js";
 import { products } from "../../db/schema/ecommerce.js";
 import * as schema from "../../db/schema/index.js";
@@ -331,7 +332,7 @@ export async function insertBookingInTx(
   }
 
   const bookingId = randomUUID();
-  const meetLink = `${env.jitsi.baseUrl}/clase-${bookingId.replace(/-/g, "")}`;
+  const meetLink = callLink("booking", bookingId, "guest");
   await tx.insert(bookings).values({
     id: bookingId,
     studentId,
@@ -535,9 +536,8 @@ export async function createStudentBooking(
     startsAt: startsAt!,
     endsAt: endsAt!,
     summary: `Clase — ${product?.name ?? "English"} · ${student[0].displayName}`,
-    description: meetLink ?? undefined,
-    location: meetLink ?? undefined,
-    attendeeEmail: student[0].email,
+    description: callLink("booking", bookingId!, "host"),
+    location: callLink("booking", bookingId!, "host"),
   });
   try {
     await fastify.caldav.createEvent(bookingId!, icalForCalDAV);
@@ -591,7 +591,7 @@ export async function createStudentBooking(
     studentName: student[0].displayName,
     productName: product?.name ?? "English",
     startsAt: startsAt!,
-    meetLink,
+    meetLink: callLink("booking", bookingId!, "host"),
   });
 
   return { bookingId: bookingId!, meetLink, startsAt: startsAt! };

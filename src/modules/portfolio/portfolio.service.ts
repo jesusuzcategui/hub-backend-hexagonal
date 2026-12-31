@@ -1,6 +1,7 @@
 import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { env } from "../../config/env.js";
+import { callLink } from "../calls/calls.js";
 import { AppError } from "../../lib/errors.js";
 import { blockedSlots, bookings, mentoringRequests, weeklySlots } from "../../db/schema/scheduling.js";
 import type { BookSlotBody, SubmitReviewBody } from "./portfolio.schemas.js";
@@ -325,7 +326,8 @@ export async function createMentoringRequest(fastify: FastifyInstance, body: Boo
     requestId = inserted.id;
   });
 
-  const jitsiUrl = `https://talk.jesusuzcategui.com/${requestId!}`;
+  const hostUrl = callLink("mentoring", requestId!, "host");
+  const guestUrl = callLink("mentoring", requestId!, "guest");
 
   const isEs = locale === "es";
   const typeLbl = TYPE_LABELS[type] ?? type;
@@ -349,8 +351,7 @@ export async function createMentoringRequest(fastify: FastifyInstance, body: Boo
     startsAt,
     endsAt,
     summary: `Asesoría — ${typeLbl} · ${name}`,
-    description: [message, `Enlace Jitsi: ${jitsiUrl}`].filter(Boolean).join("\n\n"),
-    attendeeEmail: email,
+    description: [message, `Enlace de la videollamada: ${hostUrl}`].filter(Boolean).join("\n\n"),
   });
   try {
     await fastify.caldav.createEvent(requestId!, ical);
@@ -378,7 +379,7 @@ export async function createMentoringRequest(fastify: FastifyInstance, body: Boo
   <tr><td style="padding:5px 16px 5px 0;color:#888">Tipo</td><td>${esc(typeLbl)}</td></tr>
   <tr><td style="padding:5px 16px 5px 0;color:#888">Fecha</td><td>${esc(bogotaDateEs)}</td></tr>
   <tr><td style="padding:5px 16px 5px 0;color:#888">Idioma</td><td>${isEs ? "Español" : "English"}</td></tr>
-  <tr><td style="padding:5px 16px 5px 0;color:#888">Enlace Jitsi</td><td><a href="${esc(jitsiUrl)}">${esc(jitsiUrl)}</a></td></tr>
+  <tr><td style="padding:5px 16px 5px 0;color:#888">Enlace de la videollamada</td><td><a href="${esc(hostUrl)}">${esc(hostUrl)}</a></td></tr>
 </table>
 ${message ? `<h3 style="margin:20px 0 8px">Mensaje</h3><p style="white-space:pre-wrap;font-size:14px">${esc(message)}</p>` : ""}
       `.trim(),
@@ -394,7 +395,7 @@ ${message ? `<h3 style="margin:20px 0 8px">Mensaje</h3><p style="white-space:pre
       startsAt,
       endsAt,
       summary: `Asesoría ${typeLbl} — Jesus Uzcategui`,
-      description: `Enlace Jitsi: ${jitsiUrl}`,
+      description: `${isEs ? "Enlace de la videollamada" : "Video call link"}: ${guestUrl}`,
       attendeeEmail: email,
       method: "REQUEST",
     });
@@ -410,13 +411,13 @@ ${message ? `<h3 style="margin:20px 0 8px">Mensaje</h3><p style="white-space:pre
 <p>Hola ${esc(name)},</p>
 <p>Recibí tu solicitud de asesoría de <strong>${esc(typeLbl)}</strong>.</p>
 <p><strong>Fecha tentativa:</strong> ${esc(bogotaDateEs)} (hora Colombia)</p>
-<p style="margin:24px 0;"><a href="${esc(jitsiUrl)}" style="display:inline-block; background-color:${BRAND_COLOR}; color:#ffffff; text-decoration:none; padding:12px 24px; border-radius:8px; font-weight:600;">Unirme a la videollamada</a></p>
+<p style="margin:24px 0;"><a href="${esc(guestUrl)}" style="display:inline-block; background-color:${BRAND_COLOR}; color:#ffffff; text-decoration:none; padding:12px 24px; border-radius:8px; font-weight:600;">Unirme a la videollamada</a></p>
 <p style="font-size:12px;color:#8a939c">El enlace estará activo el día de la sesión. Te confirmaré la cita por WhatsApp.</p>
       `.trim() : `
 <p>Hi ${esc(name)},</p>
 <p>I received your mentoring request for <strong>${esc(typeLblEn)}</strong>.</p>
 <p><strong>Tentative date:</strong> ${esc(bogotaDateEn)} (Colombia Time)</p>
-<p style="margin:24px 0;"><a href="${esc(jitsiUrl)}" style="display:inline-block; background-color:${BRAND_COLOR}; color:#ffffff; text-decoration:none; padding:12px 24px; border-radius:8px; font-weight:600;">Join the video call</a></p>
+<p style="margin:24px 0;"><a href="${esc(guestUrl)}" style="display:inline-block; background-color:${BRAND_COLOR}; color:#ffffff; text-decoration:none; padding:12px 24px; border-radius:8px; font-weight:600;">Join the video call</a></p>
 <p style="font-size:12px;color:#8a939c">The link will be active on the day of the session. I'll confirm the appointment via WhatsApp.</p>
       `.trim(),
       }),
