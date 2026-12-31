@@ -72,7 +72,12 @@ services:
       # In-process background jobs. Both default to ON when unset; set =false to disable (e.g. staging reminders).
       REMINDERS_ENABLED: "${REMINDERS_ENABLED:-true}"
       PAYMENT_AUTOVERIFY_ENABLED: "${PAYMENT_AUTOVERIFY_ENABLED:-true}"
-      JITSI_BASE_URL: "${JITSI_BASE_URL:-https://talk.jesusuzcategui.com}"
+      # Video calls (LiveKit server + calls frontend)
+      LIVEKIT_URL: "${LIVEKIT_URL:?LIVEKIT_URL is required}"
+      LIVEKIT_API_KEY: "${LIVEKIT_API_KEY:?LIVEKIT_API_KEY is required}"
+      LIVEKIT_API_SECRET: "${LIVEKIT_API_SECRET:?LIVEKIT_API_SECRET is required}"
+      CALLS_BASE_URL: "${CALLS_BASE_URL:-https://talk.jesusuzcategui.com}"
+      CALL_JOIN_GRACE_MINUTES: "${CALL_JOIN_GRACE_MINUTES:-10}"
       MENTORING_TEACHER_ID: "${MENTORING_TEACHER_ID:?MENTORING_TEACHER_ID is required}"
       PORTFOLIO_ORIGIN: "${PORTFOLIO_ORIGIN:-}"
       SMTP_HOST: "${SMTP_HOST:?SMTP_HOST is required}"

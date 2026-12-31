@@ -94,7 +94,11 @@ const envSchema = z.object({
   CALDAV_USERNAME: z.string().min(1),
   CALDAV_PASSWORD: z.string().min(1),
 
-  JITSI_BASE_URL: z.string().url().default("https://talk.jesusuzcategui.com"),
+  LIVEKIT_URL: z.string().url().refine((v) => ["ws:", "wss:"].includes(new URL(v).protocol)),
+  LIVEKIT_API_KEY: z.string().min(1),
+  LIVEKIT_API_SECRET: z.string().min(32),
+  CALLS_BASE_URL: z.string().url().refine((v) => ["http:", "https:"].includes(new URL(v).protocol) && new URL(v).origin === v.replace(/\/$/, "")),
+  CALL_JOIN_GRACE_MINUTES: z.coerce.number().int().nonnegative().default(10),
 
   MENTORING_TEACHER_ID: z.string().uuid(),
   PORTFOLIO_ORIGIN: z.string().url().optional().or(z.literal('')).transform(v => v || undefined),
@@ -201,8 +205,12 @@ export const env = {
     username: _env.CALDAV_USERNAME,
     password: _env.CALDAV_PASSWORD,
   },
-  jitsi: {
-    baseUrl: _env.JITSI_BASE_URL,
+  calls: {
+    serverUrl: _env.LIVEKIT_URL,
+    apiKey: _env.LIVEKIT_API_KEY,
+    apiSecret: _env.LIVEKIT_API_SECRET,
+    baseUrl: _env.CALLS_BASE_URL.replace(/\/$/, ""),
+    graceMinutes: _env.CALL_JOIN_GRACE_MINUTES,
   },
   mentoring: {
     teacherId: _env.MENTORING_TEACHER_ID,

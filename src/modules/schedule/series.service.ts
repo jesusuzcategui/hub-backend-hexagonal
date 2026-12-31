@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, gt, inArray, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { env } from "../../config/env.js";
+import { callLink } from "../calls/calls.js";
 import { accounts } from "../../db/schema/users.js";
 import { products } from "../../db/schema/ecommerce.js";
 import { blockedSlots, bookingSeries, bookings, classCredits, weeklySlots } from "../../db/schema/scheduling.js";
@@ -317,9 +318,8 @@ export async function createSeriesIdempotent(
           startsAt: c.startsAt,
           endsAt: c.endsAt,
           summary: `Clase — ${productNames.get(c.productId) ?? "English"} · ${student.displayName}`,
-          description: c.meetLink,
-          location: c.meetLink,
-          attendeeEmail: student.email,
+          description: callLink("booking", c.bookingId, "host"),
+          location: callLink("booking", c.bookingId, "host"),
         }),
       );
       await fastify.drizzle.update(bookings).set({ gcalEventId: c.bookingId }).where(eq(bookings.id, c.bookingId));
